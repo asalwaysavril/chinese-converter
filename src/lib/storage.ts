@@ -36,3 +36,19 @@ export async function loadHistory(): Promise<HistoryItem[]> {
 export async function saveHistory(items: HistoryItem[]) {
   try { await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(items)); } catch {}
 }
+export type RatesCache = { rates: Record<string, number>; updated: number };
+
+const RATES_KEY = 'rates';
+
+export async function loadRates(): Promise<RatesCache | null> {
+  try {
+    const v = await AsyncStorage.getItem(RATES_KEY);
+    return v ? JSON.parse(v) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveRates(c: RatesCache) {
+  try { await AsyncStorage.setItem(RATES_KEY, JSON.stringify(c)); } catch {}
+}

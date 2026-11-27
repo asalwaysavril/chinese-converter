@@ -11,6 +11,7 @@ import { light, dark } from './src/theme';
 import {
   HistoryItem, loadTheme, saveTheme, loadHistory, saveHistory,
 } from './src/lib/storage';
+import CurrencyConverter from './src/components/CurrencyConverter';
 
 const label = (u: { label: string; zh?: string }) =>
   u.zh ? `${u.zh} ${u.label}` : u.label;
@@ -22,6 +23,7 @@ export default function App() {
   const [override, setOverride] = useState<'light' | 'dark' | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [ready, setReady] = useState(false);
+  const [tab, setTab] = useState<'units' | 'currency'>('units');
 
   const mode = override ?? system ?? 'light';
   const t = mode === 'dark' ? dark : light;
@@ -75,7 +77,6 @@ export default function App() {
       id: Date.now().toString(),
       catId, fromId: from.id, toId: to.id, value,
     };
-    // drop an identical earlier entry, newest first, cap at MAX_HISTORY
     const rest = history.filter(
       (h) => !(h.catId === item.catId && h.fromId === item.fromId &&
                h.toId === item.toId && h.value === item.value),
@@ -107,90 +108,107 @@ export default function App() {
             </TouchableOpacity>
           </View>
 
+          {/* Tab switcher */}
           <Chips
             theme={t}
-            items={CATEGORIES.map((c) => ({ id: c.id, text: `${c.zh} ${c.label}` }))}
-            selected={catId}
-            onSelect={changeCategory}
+            items={[
+              { id: 'units', text: '📏 Units' },
+              { id: 'currency', text: '💴 RMB' },
+            ]}
+            selected={tab}
+            onSelect={(id) => setTab(id as 'units' | 'currency')}
           />
 
-          <Text style={[s.label, { color: t.sub }]}>From</Text>
-          <Chips
-            theme={t}
-            items={cat.units.map((u) => ({ id: u.id, text: label(u) }))}
-            selected={from.id}
-            onSelect={setFromId}
-          />
-
-          <TextInput
-            style={[s.input, { color: t.text, borderColor: t.accent }]}
-            value={input}
-            onChangeText={setInput}
-            keyboardType="decimal-pad"
-            placeholder="0"
-            placeholderTextColor={t.sub}
-          />
-
-          <TouchableOpacity onPress={swap} style={[s.swap, { backgroundColor: t.accent }]}>
-            <Text style={s.swapText}>⇅  Swap</Text>
-          </TouchableOpacity>
-
-          <Text style={[s.label, { color: t.sub }]}>To</Text>
-          <Chips
-            theme={t}
-            items={cat.units.map((u) => ({ id: u.id, text: label(u) }))}
-            selected={to.id}
-            onSelect={setToId}
-          />
-
-          <View style={[s.result, { backgroundColor: t.card }]}>
-            <Text style={[s.resultNum, { color: t.accent }]}>{fmt(convert(value, from, to))}</Text>
-            <Text style={[s.resultUnit, { color: t.sub }]}>{label(to)}</Text>
-            <TouchableOpacity onPress={saveToHistory} style={[s.saveBtn, { borderColor: t.accent }]}>
-              <Text style={{ color: t.accent, fontWeight: '600' }}>★ Save</Text>
-            </TouchableOpacity>
-          </View>
-
-          {history.length > 0 && (
+          {tab === 'currency' ? (
+            <CurrencyConverter theme={t} />
+          ) : (
             <>
-              <View style={s.recentHead}>
-                <Text style={[s.label, { color: t.sub, marginTop: 0, marginBottom: 0 }]}>Recent</Text>
-                <TouchableOpacity onPress={() => updateHistory([])}>
-                  <Text style={{ color: t.accent }}>Clear</Text>
+              <Chips
+                theme={t}
+                items={CATEGORIES.map((c) => ({ id: c.id, text: `${c.zh} ${c.label}` }))}
+                selected={catId}
+                onSelect={changeCategory}
+              />
+
+              <Text style={[s.label, { color: t.sub }]}>From</Text>
+              <Chips
+                theme={t}
+                items={cat.units.map((u) => ({ id: u.id, text: label(u) }))}
+                selected={from.id}
+                onSelect={setFromId}
+              />
+
+              <TextInput
+                style={[s.input, { color: t.text, borderColor: t.accent }]}
+                value={input}
+                onChangeText={setInput}
+                keyboardType="decimal-pad"
+                placeholder="0"
+                placeholderTextColor={t.sub}
+              />
+
+              <TouchableOpacity onPress={swap} style={[s.swap, { backgroundColor: t.accent }]}>
+                <Text style={s.swapText}>⇅  Swap</Text>
+              </TouchableOpacity>
+
+              <Text style={[s.label, { color: t.sub }]}>To</Text>
+              <Chips
+                theme={t}
+                items={cat.units.map((u) => ({ id: u.id, text: label(u) }))}
+                selected={to.id}
+                onSelect={setToId}
+              />
+
+              <View style={[s.result, { backgroundColor: t.card }]}>
+                <Text style={[s.resultNum, { color: t.accent }]}>{fmt(convert(value, from, to))}</Text>
+                <Text style={[s.resultUnit, { color: t.sub }]}>{label(to)}</Text>
+                <TouchableOpacity onPress={saveToHistory} style={[s.saveBtn, { borderColor: t.accent }]}>
+                  <Text style={{ color: t.accent, fontWeight: '600' }}>★ Save</Text>
                 </TouchableOpacity>
               </View>
-              {history.map((h) => {
-                const c = CATEGORIES.find((x) => x.id === h.catId);
-                const f = c?.units.find((u) => u.id === h.fromId);
-                const o = c?.units.find((u) => u.id === h.toId);
-                if (!f || !o) return null;
-                return (
-                  <TouchableOpacity
-                    key={h.id}
-                    onPress={() => restore(h)}
-                    style={[s.row, { borderColor: t.border }]}
-                  >
-                    <Text style={[s.rowUnit, { color: t.text }]}>
-                      {fmt(h.value)} {label(f)}
-                    </Text>
-                    <Text style={[s.rowVal, { color: t.text }]}>
-                      {fmt(convert(h.value, f, o))} {label(o)}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
+
+              {history.length > 0 && (
+                <>
+                  <View style={s.recentHead}>
+                    <Text style={[s.label, { color: t.sub, marginTop: 0, marginBottom: 0 }]}>Recent</Text>
+                    <TouchableOpacity onPress={() => updateHistory([])}>
+                      <Text style={{ color: t.accent }}>Clear</Text>
+                    </TouchableOpacity>
+                  </View>
+                  {history.map((h) => {
+                    const c = CATEGORIES.find((x) => x.id === h.catId);
+                    const f = c?.units.find((u) => u.id === h.fromId);
+                    const o = c?.units.find((u) => u.id === h.toId);
+                    if (!f || !o) return null;
+                    return (
+                      <TouchableOpacity
+                        key={h.id}
+                        onPress={() => restore(h)}
+                        style={[s.row, { borderColor: t.border }]}
+                      >
+                        <Text style={[s.rowUnit, { color: t.text }]}>
+                          {fmt(h.value)} {label(f)}
+                        </Text>
+                        <Text style={[s.rowVal, { color: t.text }]}>
+                          {fmt(convert(h.value, f, o))} {label(o)}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </>
+              )}
+
+              <Text style={[s.label, { color: t.sub, marginTop: 20 }]}>All conversions</Text>
+              {cat.units
+                .filter((u) => u.id !== from.id)
+                .map((u) => (
+                  <View key={u.id} style={[s.row, { borderColor: t.border }]}>
+                    <Text style={[s.rowUnit, { color: t.text }]}>{label(u)}</Text>
+                    <Text style={[s.rowVal, { color: t.text }]}>{fmt(convert(value, from, u))}</Text>
+                  </View>
+                ))}
             </>
           )}
-
-          <Text style={[s.label, { color: t.sub, marginTop: 20 }]}>All conversions</Text>
-          {cat.units
-            .filter((u) => u.id !== from.id)
-            .map((u) => (
-              <View key={u.id} style={[s.row, { borderColor: t.border }]}>
-                <Text style={[s.rowUnit, { color: t.text }]}>{label(u)}</Text>
-                <Text style={[s.rowVal, { color: t.text }]}>{fmt(convert(value, from, u))}</Text>
-              </View>
-            ))}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
