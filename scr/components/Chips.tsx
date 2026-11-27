@@ -1,11 +1,12 @@
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Theme } from '../theme';
 
 type Item = { id: string; text: string };
 
 export default function Chips({
-  items, selected, onSelect,
-}: { items: Item[]; selected: string; onSelect: (id: string) => void }) {
+  items, selected, onSelect, theme,
+}: { items: Item[]; selected: string; onSelect: (id: string) => void; theme: Theme }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.row}>
       {items.map((it) => {
@@ -14,9 +15,11 @@ export default function Chips({
           <TouchableOpacity
             key={it.id}
             onPress={() => onSelect(it.id)}
-            style={[s.chip, active && s.chipActive]}
+            style={[s.chip, { backgroundColor: active ? theme.accent : theme.chip }]}
           >
-            <Text style={[s.text, active && s.textActive]}>{it.text}</Text>
+            <Text style={[s.text, { color: active ? '#fff' : theme.chipText }, active && s.bold]}>
+              {it.text}
+            </Text>
           </TouchableOpacity>
         );
       })}
@@ -26,11 +29,7 @@ export default function Chips({
 
 const s = StyleSheet.create({
   row: { flexGrow: 0, marginBottom: 12 },
-  chip: {
-    paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
-    backgroundColor: '#eee', marginRight: 8,
-  },
-  chipActive: { backgroundColor: '#c8102e' },
-  text: { fontSize: 15, color: '#333' },
-  textActive: { color: '#fff', fontWeight: '600' },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, marginRight: 8 },
+  text: { fontSize: 15 },
+  bold: { fontWeight: '600' },
 });
