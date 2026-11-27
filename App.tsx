@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   SafeAreaView, View, Text, TextInput, ScrollView, StyleSheet,
   KeyboardAvoidingView, Platform, TouchableOpacity, useColorScheme,
@@ -8,13 +8,21 @@ import Chips from './src/components/Chips';
 import { CATEGORIES } from './src/data/units';
 import { convert, fmt } from './src/lib/convert';
 import { light, dark } from './src/theme';
+import {
+  HistoryItem, loadTheme, saveTheme, loadHistory, saveHistory,
+} from './src/lib/storage';
 
 const label = (u: { label: string; zh?: string }) =>
   u.zh ? `${u.zh} ${u.label}` : u.label;
 
+const MAX_HISTORY = 10;
+
 export default function App() {
   const system = useColorScheme();
   const [override, setOverride] = useState<'light' | 'dark' | null>(null);
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [ready, setReady] = useState(false);
+
   const mode = override ?? system ?? 'light';
   const t = mode === 'dark' ? dark : light;
 
@@ -24,9 +32,25 @@ export default function App() {
   const [toId, setToId] = useState('kg');
   const [input, setInput] = useState('1');
 
+  // Load saved theme + history once
+  useEffect(() => {
+    (async () => {
+      const [theme, hist] = await Promise.all([loadTheme(), loadHistory()]);
+      if (theme) setOverride(theme);
+      setHistory(hist);
+      setReady(true);
+    })();
+  }, []);
+
   const from = cat.units.find((u) => u.id === fromId) ?? cat.units[0];
   const to = cat.units.find((u) => u.id === toId) ?? cat.units[1];
   const value = parseFloat(input) || 0;
+
+  const toggleTheme = () => {
+    const next = mode === 'dark' ? 'light' : 'dark';
+    setOverride(next);
+    saveTheme(next);
+  };
 
   const changeCategory = (id: string) => {
     const c = CATEGORIES.find((x) => x.id === id)!;
@@ -41,6 +65,33 @@ export default function App() {
     setInput(fmt(convert(value, from, to)).replace(/,/g, ''));
   };
 
+  const updateHistory = (items: HistoryItem[]) => {
+    setHistory(items);
+    saveHistory(items);
+  };
+
+  const saveToHistory = () => {
+    const item: HistoryItem = {
+      id: Date.now().toString(),
+      catId, fromId: from.id, toId: to.id, value,
+    };
+    // drop an identical earlier entry, newest first, cap at MAX_HISTORY
+    const rest = history.filter(
+      (h) => !(h.catId === item.catId && h.fromId === item.fromId &&
+               h.toId === item.toId && h.value === item.value),
+    );
+    updateHistory([item, ...rest].slice(0, MAX_HISTORY));
+  };
+
+  const restore = (h: HistoryItem) => {
+    setCatId(h.catId);
+    setFromId(h.fromId);
+    setToId(h.toId);
+    setInput(String(h.value));
+  };
+
+  if (!ready) return null;
+
   return (
     <SafeAreaView style={[s.safe, { backgroundColor: t.bg }]}>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
@@ -51,10 +102,7 @@ export default function App() {
               <Text style={[s.title, { color: t.text }]}>单位换算</Text>
               <Text style={[s.sub, { color: t.sub }]}>Chinese Unit Converter</Text>
             </View>
-            <TouchableOpacity
-              onPress={() => setOverride(mode === 'dark' ? 'light' : 'dark')}
-              style={[s.themeBtn, { backgroundColor: t.chip }]}
-            >
+            <TouchableOpacity onPress={toggleTheme} style={[s.themeBtn, { backgroundColor: t.chip }]}>
               <Text style={{ fontSize: 20 }}>{mode === 'dark' ? '☀️' : '🌙'}</Text>
             </TouchableOpacity>
           </View>
@@ -98,9 +146,43 @@ export default function App() {
           <View style={[s.result, { backgroundColor: t.card }]}>
             <Text style={[s.resultNum, { color: t.accent }]}>{fmt(convert(value, from, to))}</Text>
             <Text style={[s.resultUnit, { color: t.sub }]}>{label(to)}</Text>
+            <TouchableOpacity onPress={saveToHistory} style={[s.saveBtn, { borderColor: t.accent }]}>
+              <Text style={{ color: t.accent, fontWeight: '600' }}>★ Save</Text>
+            </TouchableOpacity>
           </View>
 
-          <Text style={[s.label, { color: t.sub }]}>All conversions</Text>
+          {history.length > 0 && (
+            <>
+              <View style={s.recentHead}>
+                <Text style={[s.label, { color: t.sub, marginTop: 0, marginBottom: 0 }]}>Recent</Text>
+                <TouchableOpacity onPress={() => updateHistory([])}>
+                  <Text style={{ color: t.accent }}>Clear</Text>
+                </TouchableOpacity>
+              </View>
+              {history.map((h) => {
+                const c = CATEGORIES.find((x) => x.id === h.catId);
+                const f = c?.units.find((u) => u.id === h.fromId);
+                const o = c?.units.find((u) => u.id === h.toId);
+                if (!f || !o) return null;
+                return (
+                  <TouchableOpacity
+                    key={h.id}
+                    onPress={() => restore(h)}
+                    style={[s.row, { borderColor: t.border }]}
+                  >
+                    <Text style={[s.rowUnit, { color: t.text }]}>
+                      {fmt(h.value)} {label(f)}
+                    </Text>
+                    <Text style={[s.rowVal, { color: t.text }]}>
+                      {fmt(convert(h.value, f, o))} {label(o)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </>
+          )}
+
+          <Text style={[s.label, { color: t.sub, marginTop: 20 }]}>All conversions</Text>
           {cat.units
             .filter((u) => u.id !== from.id)
             .map((u) => (
@@ -129,6 +211,8 @@ const s = StyleSheet.create({
   result: { borderRadius: 16, padding: 20, marginVertical: 12, alignItems: 'center' },
   resultNum: { fontSize: 36, fontWeight: '700' },
   resultUnit: { fontSize: 18, marginTop: 4 },
+  saveBtn: { marginTop: 14, borderWidth: 1.5, borderRadius: 20, paddingHorizontal: 18, paddingVertical: 6 },
+  recentHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, marginBottom: 4 },
   row: {
     flexDirection: 'row', justifyContent: 'space-between',
     paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth,
