@@ -108,7 +108,7 @@ export default function App() {
             </TouchableOpacity>
           </View>
 
-          {/* Tab switcher */}
+          {/* Tabs */}
           <Chips
             theme={t}
             items={[
