@@ -4,8 +4,8 @@ export type Theme = {
 };
 
 export const light: Theme = {
-  bg: '#ffffff', text: '#111111', sub: '#777777', chip: '#eeeeee',
-  chipText: '#333333', accent: '#c8102e', card: '#fff4f4', border: '#cccccc',
+  bg: '#faf6f1', text: '#2b2420', sub: '#8a7f76', chip: '#efe7df',
+  chipText: '#4a403a', accent: '#c8102e', card: '#fbe9e7', border: '#e3d9cf',
 };
 
 export const dark: Theme = {

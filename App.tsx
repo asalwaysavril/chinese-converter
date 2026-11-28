@@ -12,6 +12,7 @@ import {
   HistoryItem, loadTheme, saveTheme, loadHistory, saveHistory,
 } from './src/lib/storage';
 import CurrencyConverter from './src/components/CurrencyConverter';
+import info from './appInfo.json';
 
 const label = (u: { label: string; zh?: string }) =>
   u.zh ? `${u.zh} ${u.label}` : u.label;
@@ -34,7 +35,6 @@ export default function App() {
   const [toId, setToId] = useState('kg');
   const [input, setInput] = useState('1');
 
-  // Load saved theme + history once
   useEffect(() => {
     (async () => {
       const [theme, hist] = await Promise.all([loadTheme(), loadHistory()]);
@@ -100,8 +100,8 @@ export default function App() {
         <ScrollView contentContainerStyle={s.container} keyboardShouldPersistTaps="handled">
           <View style={s.header}>
             <View>
-              <Text style={[s.title, { color: t.text }]}>单位换算</Text>
-              <Text style={[s.sub, { color: t.sub }]}>Chinese Unit Converter</Text>
+              <Text style={[s.title, { color: t.text }]}>{info.zhName}</Text>
+              <Text style={[s.sub, { color: t.sub }]}>{info.name}</Text>
             </View>
             <TouchableOpacity onPress={toggleTheme} style={[s.themeBtn, { backgroundColor: t.chip }]}>
               <Text style={{ fontSize: 20 }}>{mode === 'dark' ? '☀️' : '🌙'}</Text>
